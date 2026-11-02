@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -261,6 +262,75 @@ func TestApiRequest_EmptyResponse(t *testing.T) {
 
 	if res["code"].(float64) != 0 {
 		t.Errorf("Expected code 0, got %v", res["code"])
+	}
+}
+
+func TestSrsPublish_MissingPort(t *testing.T) {
+	// Simulate SRS without gb28181 enabled: the default API handler returns
+	// code=0 with no port field, which must be treated as an error.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"code":   0,
+			"server": "test-server",
+		})
+	}))
+	defer server.Close()
+
+	s := &Srs{
+		Ctx:    context.Background(),
+		Schema: "http",
+		Addr:   strings.TrimPrefix(server.URL, "http://"),
+	}
+
+	if _, err := s.Publish("test-id", "0000100001"); err == nil {
+		t.Error("Expected error for response without port")
+	}
+}
+
+func TestSrsPublish_Success(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"code":   0,
+			"port":   9000,
+			"is_tcp": true,
+		})
+	}))
+	defer server.Close()
+
+	s := &Srs{
+		Ctx:    context.Background(),
+		Schema: "http",
+		Addr:   strings.TrimPrefix(server.URL, "http://"),
+	}
+
+	port, err := s.Publish("test-id", "0000100001")
+	if err != nil {
+		t.Errorf("Expected no error, got %v", err)
+	}
+	if port != 9000 {
+		t.Errorf("Expected port 9000, got %d", port)
+	}
+}
+
+func TestZlmPublish_MissingPort(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"code": 0,
+		})
+	}))
+	defer server.Close()
+
+	z := &Zlm{
+		Ctx:    context.Background(),
+		Schema: "http",
+		Addr:   strings.TrimPrefix(server.URL, "http://"),
+	}
+
+	if _, err := z.Publish("test-id", "0000100001"); err == nil {
+		t.Error("Expected error for response without port")
 	}
 }
 

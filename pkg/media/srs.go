@@ -31,6 +31,12 @@ func (s *Srs) Publish(id, ssrc string) (int, error) {
 		return 0, errors.Wrapf(err, "gb/v1/publish")
 	}
 
+	// When SRS has no gb28181 stream_caster enabled, the request falls through to
+	// the default API handler which returns code=0 without a port.
+	if res.Port <= 0 {
+		return 0, errors.Errorf("gb/v1/publish returned invalid port %d, check that SRS enables the gb28181 stream_caster", res.Port)
+	}
+
 	return res.Port, nil
 }
 

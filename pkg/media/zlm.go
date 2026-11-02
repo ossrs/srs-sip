@@ -23,8 +23,13 @@ func (z *Zlm) Publish(id, ssrc string) (int, error) {
 	}{}
 
 	if err := apiRequest(z.Ctx, z.Schema+"://"+z.Addr+"/index/api/openRtpServer?secret="+z.Secret+"&port=0&enable_tcp=1&stream_id="+id+"&ssrc="+ssrc, nil, &res); err != nil {
-		return 0, errors.Wrapf(err, "gb/v1/publish")
+		return 0, errors.Wrapf(err, "openRtpServer")
 	}
+
+	if res.Port <= 0 {
+		return 0, errors.Errorf("openRtpServer returned invalid port %d", res.Port)
+	}
+
 	return res.Port, nil
 }
 
